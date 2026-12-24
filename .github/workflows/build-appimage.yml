@@ -1,6 +1,6 @@
 name: Build Odysseus AppImage
 
-# Checks odysseus-dev/odysseus every 6 hours. When upstream has a new commit,
+# Checks the dev branch of odysseus-dev/odysseus once a day. When upstream has a new commit,
 # a fresh AppImage is built and published as the "latest" release of THIS
 # repository. The AppImage embeds
 #   gh-releases-zsync|<this owner>|<this repo>|latest|Odysseus-*-x86_64.AppImage.zsync
@@ -8,7 +8,7 @@ name: Build Odysseus AppImage
 
 on:
   schedule:
-    - cron: "17 */6 * * *"
+    - cron: "17 3 * * *"
   workflow_dispatch:
     inputs:
       force:
@@ -17,7 +17,7 @@ on:
         default: false
       ref:
         description: "Upstream branch/tag to build"
-        default: "main"
+        default: "dev"
   push:
     branches: [main]
     paths:
@@ -41,11 +41,25 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # GitHub disables scheduled workflows in public repositories after 60 days
+      # without repository activity, so add an empty commit once a month.
+      - name: Keep schedule alive
+        if: github.event_name == 'schedule'
+        run: |
+          age=$(( ( $(date +%s) - $(git log -1 --format=%ct) ) / 86400 ))
+          echo "Last commit is $age days old"
+          if (( age >= 30 )); then
+            git -c user.name="github-actions[bot]" \
+                -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+                commit --allow-empty -m "Keep scheduled builds alive"
+            git push
+          fi
+
       - name: Check upstream for changes
         id: check
         env:
           GH_TOKEN: ${{ github.token }}
-          REF: ${{ inputs.ref || 'main' }}
+          REF: ${{ inputs.ref || 'dev' }}
         run: |
           upstream=$(git ls-remote "$UPSTREAM" "refs/heads/$REF" "refs/tags/$REF" | head -1 | cut -f1)
           echo "upstream=$upstream" >> "$GITHUB_OUTPUT"
@@ -82,9 +96,11 @@ jobs:
       - name: Smoke test
         if: steps.check.outputs.build == 'true'
         run: |
-          app="${{ steps.build.outputs.file }}"
+          app="$(realpath "${{ steps.build.outputs.file }}")"
           export APPIMAGE_EXTRACT_AND_RUN=1 HOME="$RUNNER_TEMP/home"
           "$app" --version
+          ( cd "$RUNNER_TEMP" && "$app" --appimage-extract >/dev/null \
+            && squashfs-root/usr/python/bin/python3 -c "import faster_whisper" )
           "$app" --no-browser > "$RUNNER_TEMP/run.log" 2>&1 &
           for i in $(seq 1 90); do
             curl -fs -o /dev/null http://127.0.0.1:7000/login && break; sleep 2

@@ -10,7 +10,7 @@
 #                 Without it the AppImage is built without update info.
 #   PYTHON_VERSION  bundled Python (default 3.12)
 #   ODYSSEUS_REPO   upstream git URL, used when ODYSSEUS_SRC_DIR is missing
-#   ODYSSEUS_REF    upstream branch/tag to clone (default: main)
+#   ODYSSEUS_REF    upstream branch/tag to clone (default: dev)
 #
 # Requires: git, uv, curl, file. appimagetool is downloaded if not on PATH.
 set -euo pipefail
@@ -20,7 +20,7 @@ SRC="${1:-$SELF_DIR/build/odysseus}"
 OUT="${2:-$SELF_DIR/dist}"
 PYTHON_VERSION="${PYTHON_VERSION:-3.12}"
 ODYSSEUS_REPO="${ODYSSEUS_REPO:-https://github.com/odysseus-dev/odysseus.git}"
-ODYSSEUS_REF="${ODYSSEUS_REF:-main}"
+ODYSSEUS_REF="${ODYSSEUS_REF:-dev}"
 UPDATE_REPO="${UPDATE_REPO:-${GITHUB_REPOSITORY:-}}"
 ARCH="$(uname -m)"
 WORK="$SELF_DIR/build"
@@ -57,6 +57,10 @@ rm -f "$APPDIR"/usr/python/lib/python3*/EXTERNALLY-MANAGED
 log "Installing requirements"
 # pytest/httpx2 are test-only; the rest is installed exactly as upstream lists.
 grep -vE '^\s*(pytest|pytest-asyncio|httpx2)\s*$' "$SRC/requirements.txt" > "$WORK/requirements.txt"
+# Local speech-to-text is optional upstream; include it with upstream's own pins.
+if [[ -f "$SRC/requirements-optional.txt" ]] && ! grep -q '^faster-whisper' "$WORK/requirements.txt"; then
+  grep -E '^(faster-whisper|av)([^A-Za-z0-9_-]|$)' "$SRC/requirements-optional.txt" >> "$WORK/requirements.txt" || true
+fi
 uv pip install --python "$PY" --break-system-packages --no-cache \
   --python-platform "${ARCH}-manylinux_2_28" -r "$WORK/requirements.txt"
 

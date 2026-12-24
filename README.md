@@ -1,7 +1,7 @@
 # Odysseus AppImage (med Gear Lever-opdateringer)
 
 Bygger [Odysseus](https://github.com/odysseus-dev/odysseus) som en enkelt AppImage
-med indbygget Python. GitHub Actions tjekker upstream hver 6. time og udgiver en
+med indbygget Python. GitHub Actions tjekker upstreams `dev`-gren én gang i døgnet og udgiver en
 ny release, når der er nye commits. AppImagen har opdateringsinfo indlejret, så
 **Gear Lever finder selv nye versioner** – du skal ikke indtaste nogen URL.
 
@@ -17,7 +17,7 @@ ny release, når der er nye commits. AppImagen har opdateringsinfo indlejret, s�
    git push -u origin main
    ```
 3. Pushet starter første build automatisk (fanen **Actions**, ca. 5–10 min).
-   Herefter kører det selv hver 6. time. Du kan også starte det manuelt under
+   Herefter kører det selv én gang i døgnet. Du kan også starte det manuelt under
    *Actions → Build Odysseus AppImage → Run workflow* (sæt `force` for at bygge
    igen uden upstream-ændringer).
 4. Hent `Odysseus-…-x86_64.AppImage` fra **Releases** og åbn den med Gear Lever
